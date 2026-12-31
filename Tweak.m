@@ -350,7 +350,7 @@ static void LoadMediaRemote(void) {
     BOOL outgoing = [[call valueForKey:@"isOutgoing"] boolValue];
     if (!ended) {
         self.callActive = YES;
-        [self showBannerWithIcon:@"📞" subtitle:outgoing ? @"正在呼叫" : @"来电" title:@"通话中" seconds:3600];
+        [self showBannerWithIcon:@"CALL" subtitle:outgoing ? @"Calling" : @"Incoming call" title:@"On call" seconds:3600];
     } else {
         self.callActive = NO;
         self.bannerUntil = nil;
@@ -469,8 +469,8 @@ static void hook_publishBulletin(id self, SEL _cmd, id bulletin, unsigned long l
     } @catch (NSException *e) {}
     if (message.length == 0 && title.length == 0) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        [[DIController shared] showBannerWithIcon:@"🔔"
-                                         subtitle:title.length ? title : @"通知"
+        [[DIController shared] showBannerWithIcon:@"MSG"
+                                         subtitle:title.length ? title : @"Notification"
                                             title:message.length ? message : title
                                           seconds:6.0];
     });
@@ -493,4 +493,3 @@ static void DynamicIslandInit(void) {
         InstallBulletinHook();
     });
 }
-
