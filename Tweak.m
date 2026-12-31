@@ -126,7 +126,7 @@ static void LoadMediaRemote(void) {
     CABasicAnimation *flow = [CABasicAnimation animationWithKeyPath:@"locations"];
     flow.fromValue = @[@0.0, @0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0];
     flow.toValue = @[@0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0, @1.14];
-    flow.duration = 2.5;
+    flow.duration = 1.2;
     flow.repeatCount = HUGE_VALF;
     [self.glowLayer addAnimation:flow forKey:@"flow"];
 
