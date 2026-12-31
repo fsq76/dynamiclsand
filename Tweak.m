@@ -4,15 +4,17 @@
 
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <substrate.h>
+#import <objc/runtime.h>
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 208.0;
-static const CGFloat kCompactHeight  = 32.0;
-static const CGFloat kExpandedWidth  = 300.0;
-static const CGFloat kExpandedHeight = 76.0;
+static const CGFloat kCompactWidth   = 200.0;
+static const CGFloat kCompactHeight  = 30.0;
+static const CGFloat kExpandedWidth  = 272.0;
+static const CGFloat kExpandedHeight = 72.0;
 static const CGFloat kTopInset       = 3.0;
-static const NSTimeInterval kAutoCollapseDelay = 8.0;
+static const NSTimeInterval kAutoCollapseDelay = 10.0;
 
 // ---------- MediaRemote (private, loaded at runtime) ----------
 typedef void (*MRGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^completion)(NSDictionary *info));
@@ -65,6 +67,9 @@ static void LoadMediaRemote(void) {
 @property (nonatomic, strong) NSTimer *waveTimer;
 @property (nonatomic, assign) CGFloat wavePhase;
 @property (nonatomic, strong) NSString *autoExpandedTitle;
+@property (nonatomic, strong) NSDate *bannerUntil;
+@property (nonatomic, assign) BOOL callActive;
+@property (nonatomic, strong) id callObserver;
 @property (nonatomic, assign) BOOL expanded;
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, strong) NSTimer *pollTimer;
@@ -108,33 +113,22 @@ static void LoadMediaRemote(void) {
                               (id)[UIColor systemBlueColor].CGColor,
                               (id)[UIColor systemPurpleColor].CGColor,
                               (id)[UIColor systemPinkColor].CGColor];
-    self.glowLayer.startPoint = CGPointMake(0, 0.5);
+    self.glowLayer.type = kCAGradientLayerConic;
+    self.glowLayer.startPoint = CGPointMake(0.5, 0.5);
     self.glowLayer.endPoint = CGPointMake(1, 0.5);
     self.glowLayer.opacity = 0;
     self.glowMask = [CAShapeLayer layer];
     self.glowMask.fillColor = [UIColor clearColor].CGColor;
     self.glowMask.strokeColor = [UIColor whiteColor].CGColor;
-    self.glowMask.lineWidth = 2.0;
+    self.glowMask.lineWidth = 3.0;
     self.glowLayer.mask = self.glowMask;
     [self.pill.layer addSublayer:self.glowLayer];
-    CAKeyframeAnimation *flowStart = [CAKeyframeAnimation animationWithKeyPath:@"startPoint"];
-    flowStart.values = @[[NSValue valueWithCGPoint:CGPointMake(0, 0)],
-                         [NSValue valueWithCGPoint:CGPointMake(1, 0)],
-                         [NSValue valueWithCGPoint:CGPointMake(1, 1)],
-                         [NSValue valueWithCGPoint:CGPointMake(0, 1)],
-                         [NSValue valueWithCGPoint:CGPointMake(0, 0)]];
-    flowStart.duration = 4.0;
-    flowStart.repeatCount = HUGE_VALF;
-    [self.glowLayer addAnimation:flowStart forKey:@"flowStart"];
-    CAKeyframeAnimation *flowEnd = [CAKeyframeAnimation animationWithKeyPath:@"endPoint"];
-    flowEnd.values = @[[NSValue valueWithCGPoint:CGPointMake(1, 1)],
-                       [NSValue valueWithCGPoint:CGPointMake(0, 1)],
-                       [NSValue valueWithCGPoint:CGPointMake(0, 0)],
-                       [NSValue valueWithCGPoint:CGPointMake(1, 0)],
-                       [NSValue valueWithCGPoint:CGPointMake(1, 1)]];
-    flowEnd.duration = 4.0;
-    flowEnd.repeatCount = HUGE_VALF;
-    [self.glowLayer addAnimation:flowEnd forKey:@"flowEnd"];
+    CABasicAnimation *flow = [CABasicAnimation animationWithKeyPath:@"locations"];
+    flow.fromValue = @[@0.0, @0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0];
+    flow.toValue = @[@0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0, @1.14];
+    flow.duration = 2.5;
+    flow.repeatCount = HUGE_VALF;
+    [self.glowLayer addAnimation:flow forKey:@"flow"];
 
     // Equalizer wave bars
     self.waveView = [[UIView alloc] init];
@@ -199,6 +193,7 @@ static void LoadMediaRemote(void) {
 
     [self layoutSubviewsAnimated:NO];
     [self refresh];
+    [self startCallObserver];
 
     self.pollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                       target:self
@@ -230,25 +225,25 @@ static void LoadMediaRemote(void) {
     CGRect target = self.expanded ? [self expandedFrame] : [self compactFrame];
     void (^changes)(void) = ^{
         self.pill.frame = target;
-        self.pill.layer.cornerRadius = self.expanded ? 26.0 : kCompactHeight / 2.0;
+        self.pill.layer.cornerRadius = self.expanded ? 36.0 : kCompactHeight / 2.0;
 
         CGFloat w = target.size.width;
         CGFloat h = target.size.height;
         self.glowLayer.frame = CGRectMake(0, 0, w, h);
-        CGFloat radius = self.expanded ? 26.0 : h / 2.0;
-        self.glowMask.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(CGRectMake(0, 0, w, h), 1.0, 1.0)
-                                                        cornerRadius:radius - 1.0].CGPath;
-        self.waveView.frame = self.expanded ? CGRectMake(w - 56, 12, 42, 18)
+        CGFloat radius = self.expanded ? 36.0 : h / 2.0;
+        self.glowMask.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(CGRectMake(0, 0, w, h), 1.5, 1.5)
+                                                        cornerRadius:radius - 1.5].CGPath;
+        self.waveView.frame = self.expanded ? CGRectMake(w - 54, 9, 42, 16)
                                             : CGRectMake(w - 54, (h - 16) / 2.0, 42, 16);
         if (self.expanded) {
-            self.iconLabel.frame = CGRectMake(14, 10, 32, 32);
-            self.titleClip.frame = CGRectMake(54, 32, w - 54 - 64, 20);
+            self.iconLabel.frame = CGRectMake(12, 8, 28, 28);
+            self.titleClip.frame = CGRectMake(48, 27, w - 48 - 14, 20);
             self.titleClip.alpha = 1.0;
-            self.subtitleLabel.frame = CGRectMake(54, 12, w - 54 - 64, 18);
+            self.subtitleLabel.frame = CGRectMake(48, 9, w - 48 - 58, 16);
             self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
-            self.prevButton.frame = CGRectMake(w / 2 - 84, 44, 48, 28);
-            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 44, 48, 28);
-            self.nextButton.frame = CGRectMake(w / 2 + 36, 44, 48, 28);
+            self.prevButton.frame = CGRectMake(w / 2 - 84, 46, 44, 24);
+            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 46, 44, 24);
+            self.nextButton.frame = CGRectMake(w / 2 + 36, 46, 44, 24);
             self.subtitleLabel.alpha = 1.0;
             self.playPauseButton.alpha = 1.0;
             self.prevButton.alpha = 1.0;
@@ -333,6 +328,37 @@ static void LoadMediaRemote(void) {
                      completion:nil];
 }
 
+- (void)showBannerWithIcon:(NSString *)icon subtitle:(NSString *)subtitle title:(NSString *)title seconds:(NSTimeInterval)seconds {
+    self.bannerUntil = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    self.iconLabel.text = icon;
+    self.subtitleLabel.text = subtitle;
+    self.titleLabel.text = title;
+    self.marqueeKey = nil;
+    self.expanded = YES;
+    [self updateMarquee];
+}
+
+- (void)startCallObserver {
+    Class cls = NSClassFromString(@"CXCallObserver");
+    if (!cls) return;
+    self.callObserver = [[cls alloc] init];
+    [self.callObserver setDelegate:self queue:dispatch_get_main_queue()];
+}
+
+- (void)callObserver:(id)observer callChanged:(id)call {
+    BOOL ended = [[call valueForKey:@"hasEnded"] boolValue];
+    BOOL outgoing = [[call valueForKey:@"isOutgoing"] boolValue];
+    if (!ended) {
+        self.callActive = YES;
+        [self showBannerWithIcon:@"📞" subtitle:outgoing ? @"正在呼叫" : @"来电" title:@"通话中" seconds:3600];
+    } else {
+        self.callActive = NO;
+        self.bannerUntil = nil;
+        self.expanded = NO;
+        [self refresh];
+    }
+}
+
 - (void)waveTick {
     self.wavePhase += 0.55;
     CGFloat bw = 3.0, gap = 4.5;
@@ -345,7 +371,7 @@ static void LoadMediaRemote(void) {
         self.waveBars[i].frame = CGRectMake(x + i * (bw + gap), (maxH - bh) / 2.0, bw, bh);
     }
     self.waveView.alpha = self.isPlaying ? 1.0 : 0.35;
-    self.glowLayer.opacity = self.isPlaying ? 1.0 : 0.0;
+    self.glowLayer.opacity = (self.isPlaying || self.callActive) ? 1.0 : 0.0;
 }
 
 - (void)prevTapped {
@@ -384,6 +410,7 @@ static void LoadMediaRemote(void) {
 }
 
 - (void)refresh {
+    if (self.bannerUntil && [self.bannerUntil timeIntervalSinceNow] > 0) return;
     float level = [UIDevice currentDevice].batteryLevel;
     UIDeviceBatteryState state = [UIDevice currentDevice].batteryState;
     BOOL charging = (state == UIDeviceBatteryStateCharging || state == UIDeviceBatteryStateFull);
@@ -431,6 +458,31 @@ static void LoadMediaRemote(void) {
 
 @end
 
+// ---------- Notification hook (SpringBoard BulletinBoard) ----------
+static void (*orig_publishBulletin)(id self, SEL _cmd, id bulletin, unsigned long long destinations);
+static void hook_publishBulletin(id self, SEL _cmd, id bulletin, unsigned long long destinations) {
+    orig_publishBulletin(self, _cmd, bulletin, destinations);
+    NSString *title = nil, *message = nil;
+    @try {
+        title = [bulletin valueForKey:@"title"];
+        message = [bulletin valueForKey:@"message"];
+    } @catch (NSException *e) {}
+    if (message.length == 0 && title.length == 0) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[DIController shared] showBannerWithIcon:@"🔔"
+                                         subtitle:title.length ? title : @"通知"
+                                            title:message.length ? message : title
+                                          seconds:6.0];
+    });
+}
+
+static void InstallBulletinHook(void) {
+    Class cls = NSClassFromString(@"BBServer");
+    if (!cls) return;
+    MSHookMessageEx(cls, NSSelectorFromString(@"publishBulletin:destinations:"),
+                    (IMP)hook_publishBulletin, (IMP *)&orig_publishBulletin);
+}
+
 // ---------- Entry point ----------
 __attribute__((constructor))
 static void DynamicIslandInit(void) {
@@ -438,5 +490,6 @@ static void DynamicIslandInit(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         [[DIController shared] start];
+        InstallBulletinHook();
     });
 }
