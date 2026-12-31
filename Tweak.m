@@ -4,7 +4,6 @@
 
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
-#import <substrate.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
 
@@ -479,8 +478,14 @@ static void hook_publishBulletin(id self, SEL _cmd, id bulletin, unsigned long l
 static void InstallBulletinHook(void) {
     Class cls = NSClassFromString(@"BBServer");
     if (!cls) return;
-    MSHookMessageEx(cls, NSSelectorFromString(@"publishBulletin:destinations:"),
-                    (IMP)hook_publishBulletin, (IMP *)&orig_publishBulletin);
+    typedef void (*MSHookFn)(Class, SEL, IMP, IMP *);
+    MSHookFn hookFn = NULL;
+    void *h = dlopen("/var/jb/usr/lib/libsubstrate.dylib", RTLD_NOW);
+    if (!h) h = dlopen("/usr/lib/libsubstrate.dylib", RTLD_NOW);
+    if (h) hookFn = (MSHookFn)dlsym(h, "MSHookMessageEx");
+    if (!hookFn) return;
+    hookFn(cls, NSSelectorFromString(@"publishBulletin:destinations:"),
+           (IMP)hook_publishBulletin, (IMP *)&orig_publishBulletin);
 }
 
 // ---------- Entry point ----------
