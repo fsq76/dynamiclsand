@@ -6,10 +6,10 @@
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 264.0;
-static const CGFloat kCompactHeight  = 34.0;
-static const CGFloat kExpandedWidth  = 330.0;
-static const CGFloat kExpandedHeight = 84.0;
+static const CGFloat kCompactWidth   = 236.0;
+static const CGFloat kCompactHeight  = 32.0;
+static const CGFloat kExpandedWidth  = 320.0;
+static const CGFloat kExpandedHeight = 82.0;
 static const CGFloat kTopInset       = 3.0;
 static const NSTimeInterval kAutoCollapseDelay = 5.0;
 
@@ -107,6 +107,7 @@ static void LoadMediaRemote(void) {
 
     self.batteryLabel = [self makeLabelWithSize:12 weight:UIFontWeightSemibold];
     self.batteryLabel.textAlignment = NSTextAlignmentRight;
+    self.batteryLabel.alpha = 0.0;
     [self.pill addSubview:self.batteryLabel];
 
     self.playPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
