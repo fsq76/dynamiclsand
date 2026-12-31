@@ -12,7 +12,7 @@
 static const CGFloat kCompactWidth   = 200.0;
 static const CGFloat kCompactHeight  = 30.0;
 static const CGFloat kExpandedWidth  = 272.0;
-static const CGFloat kExpandedHeight = 72.0;
+static const CGFloat kExpandedHeight = 68.0;
 static const CGFloat kTopInset       = 3.0;
 static const NSTimeInterval kAutoCollapseDelay = 10.0;
 
@@ -241,9 +241,9 @@ static void LoadMediaRemote(void) {
             self.titleClip.alpha = 1.0;
             self.subtitleLabel.frame = CGRectMake(48, 9, w - 48 - 58, 16);
             self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
-            self.prevButton.frame = CGRectMake(w / 2 - 84, 46, 44, 24);
-            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 46, 44, 24);
-            self.nextButton.frame = CGRectMake(w / 2 + 36, 46, 44, 24);
+            self.prevButton.frame = CGRectMake(w / 2 - 84, 42, 44, 24);
+            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 42, 44, 24);
+            self.nextButton.frame = CGRectMake(w / 2 + 36, 42, 44, 24);
             self.subtitleLabel.alpha = 1.0;
             self.playPauseButton.alpha = 1.0;
             self.prevButton.alpha = 1.0;
@@ -371,7 +371,9 @@ static void LoadMediaRemote(void) {
         self.waveBars[i].frame = CGRectMake(x + i * (bw + gap), (maxH - bh) / 2.0, bw, bh);
     }
     self.waveView.alpha = self.isPlaying ? 1.0 : 0.35;
-    self.glowLayer.opacity = (self.isPlaying || self.callActive) ? 1.0 : 0.0;
+    double beat = self.isPlaying ? pow(fabs(sin(self.wavePhase * 0.9)), 3.0) : 0.0;
+    self.glowMask.lineWidth = 2.5 + beat * 2.0;
+    self.glowLayer.opacity = (self.isPlaying || self.callActive) ? (0.75 + beat * 0.25) : 0.0;
 }
 
 - (void)prevTapped {
