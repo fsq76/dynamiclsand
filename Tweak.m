@@ -7,7 +7,7 @@
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 212.0;
+static const CGFloat kCompactWidth   = 206.0;
 static const CGFloat kCompactHeight  = 32.0;
 static const CGFloat kExpandedWidth  = 320.0;
 static const CGFloat kExpandedHeight = 82.0;
@@ -241,9 +241,9 @@ static void LoadMediaRemote(void) {
                                             : CGRectMake(w - 54, (h - 16) / 2.0, 42, 16);
         if (self.expanded) {
             self.iconLabel.frame = CGRectMake(14, 10, 32, 32);
-            self.titleClip.frame = CGRectMake(54, 10, w - 54 - 64, 20);
+            self.titleClip.frame = CGRectMake(54, 32, w - 54 - 64, 20);
             self.titleClip.alpha = 1.0;
-            self.subtitleLabel.frame = CGRectMake(54, 32, w - 54 - 64, 18);
+            self.subtitleLabel.frame = CGRectMake(54, 12, w - 54 - 64, 18);
             self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
             self.prevButton.frame = CGRectMake(w / 2 - 84, 48, 48, 30);
             self.playPauseButton.frame = CGRectMake(w / 2 - 24, 48, 48, 30);
