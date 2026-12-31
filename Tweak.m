@@ -6,7 +6,7 @@
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 212.0;
+static const CGFloat kCompactWidth   = 206.0;
 static const CGFloat kCompactHeight  = 32.0;
 static const CGFloat kExpandedWidth  = 320.0;
 static const CGFloat kExpandedHeight = 82.0;
