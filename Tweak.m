@@ -3,10 +3,11 @@
 // Pure Objective-C (no Logos) so it builds with a plain Theos setup.
 
 #import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 204.0;
+static const CGFloat kCompactWidth   = 208.0;
 static const CGFloat kCompactHeight  = 32.0;
 static const CGFloat kExpandedWidth  = 320.0;
 static const CGFloat kExpandedHeight = 82.0;
@@ -57,6 +58,12 @@ static void LoadMediaRemote(void) {
 @property (nonatomic, strong) UIButton *prevButton;
 @property (nonatomic, strong) UIButton *nextButton;
 @property (nonatomic, strong) NSString *marqueeKey;
+@property (nonatomic, strong) CAGradientLayer *glowLayer;
+@property (nonatomic, strong) CAShapeLayer *glowMask;
+@property (nonatomic, strong) UIView *waveView;
+@property (nonatomic, strong) NSMutableArray<UIView *> *waveBars;
+@property (nonatomic, strong) NSTimer *waveTimer;
+@property (nonatomic, assign) CGFloat wavePhase;
 @property (nonatomic, assign) BOOL expanded;
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, strong) NSTimer *pollTimer;
@@ -90,6 +97,60 @@ static void LoadMediaRemote(void) {
     [self.window addSubview:self.pill];
     self.window.pillView = self.pill;
 
+    // Rainbow flowing border (visible while playing)
+    self.glowLayer = [CAGradientLayer layer];
+    self.glowLayer.colors = @[(id)[UIColor systemPinkColor].CGColor,
+                              (id)[UIColor systemOrangeColor].CGColor,
+                              (id)[UIColor systemYellowColor].CGColor,
+                              (id)[UIColor systemGreenColor].CGColor,
+                              (id)[UIColor systemTealColor].CGColor,
+                              (id)[UIColor systemBlueColor].CGColor,
+                              (id)[UIColor systemPurpleColor].CGColor,
+                              (id)[UIColor systemPinkColor].CGColor];
+    self.glowLayer.startPoint = CGPointMake(0, 0.5);
+    self.glowLayer.endPoint = CGPointMake(1, 0.5);
+    self.glowLayer.opacity = 0;
+    self.glowMask = [CAShapeLayer layer];
+    self.glowMask.fillColor = [UIColor clearColor].CGColor;
+    self.glowMask.strokeColor = [UIColor whiteColor].CGColor;
+    self.glowMask.lineWidth = 2.5;
+    self.glowLayer.mask = self.glowMask;
+    [self.pill.layer addSublayer:self.glowLayer];
+    CABasicAnimation *flow = [CABasicAnimation animationWithKeyPath:@"colors"];
+    flow.toValue = @[(id)[UIColor systemPurpleColor].CGColor,
+                     (id)[UIColor systemPinkColor].CGColor,
+                     (id)[UIColor systemOrangeColor].CGColor,
+                     (id)[UIColor systemYellowColor].CGColor,
+                     (id)[UIColor systemGreenColor].CGColor,
+                     (id)[UIColor systemTealColor].CGColor,
+                     (id)[UIColor systemBlueColor].CGColor,
+                     (id)[UIColor systemPurpleColor].CGColor];
+    flow.duration = 3.0;
+    flow.autoreverses = YES;
+    flow.repeatCount = HUGE_VALF;
+    [self.glowLayer addAnimation:flow forKey:@"flow"];
+
+    // Equalizer wave bars
+    self.waveView = [[UIView alloc] init];
+    self.waveView.userInteractionEnabled = NO;
+    [self.pill addSubview:self.waveView];
+    self.waveBars = [NSMutableArray array];
+    NSArray<UIColor *> *barColors = @[[UIColor systemPinkColor], [UIColor systemOrangeColor],
+                                      [UIColor systemGreenColor], [UIColor systemTealColor],
+                                      [UIColor systemPurpleColor]];
+    for (UIColor *color in barColors) {
+        UIView *bar = [[UIView alloc] init];
+        bar.backgroundColor = color;
+        bar.layer.cornerRadius = 1.5;
+        [self.waveView addSubview:bar];
+        [self.waveBars addObject:bar];
+    }
+    self.waveTimer = [NSTimer scheduledTimerWithTimeInterval:0.12
+                                                      target:self
+                                                    selector:@selector(waveTick)
+                                                    userInfo:nil
+                                                     repeats:YES];
+
     self.iconLabel = [self makeLabelWithSize:15 weight:UIFontWeightSemibold];
     self.iconLabel.text = @"♪";
     self.iconLabel.textAlignment = NSTextAlignmentCenter;
@@ -107,7 +168,7 @@ static void LoadMediaRemote(void) {
 
     self.batteryLabel = [self makeLabelWithSize:12 weight:UIFontWeightSemibold];
     self.batteryLabel.textAlignment = NSTextAlignmentRight;
-    self.batteryLabel.alpha = 0.0;
+        self.batteryLabel.alpha = 0.0; // battery hidden
     [self.pill addSubview:self.batteryLabel];
 
     self.playPauseButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -117,9 +178,9 @@ static void LoadMediaRemote(void) {
     [self.playPauseButton addTarget:self action:@selector(playPauseTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.pill addSubview:self.playPauseButton];
 
-    self.prevButton = [self makeControlButtonWithTitle:@"⏮" action:@selector(prevTapped)];
+    self.prevButton = [self makeControlButtonWithTitle:@"|◀" action:@selector(prevTapped)];
     [self.pill addSubview:self.prevButton];
-    self.nextButton = [self makeControlButtonWithTitle:@"⏭" action:@selector(nextTapped)];
+    self.nextButton = [self makeControlButtonWithTitle:@"▶|" action:@selector(nextTapped)];
     [self.pill addSubview:self.nextButton];
 
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(pillTapped:)];
@@ -167,10 +228,17 @@ static void LoadMediaRemote(void) {
 
         CGFloat w = target.size.width;
         CGFloat h = target.size.height;
+        self.glowLayer.frame = CGRectMake(0, 0, w, h);
+        CGFloat radius = self.expanded ? 28.0 : h / 2.0;
+        self.glowMask.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(CGRectMake(0, 0, w, h), 1.25, 1.25)
+                                                        cornerRadius:radius - 1.25].CGPath;
+        self.waveView.frame = self.expanded ? CGRectMake(w - 56, 12, 42, 18)
+                                            : CGRectMake(w - 54, (h - 16) / 2.0, 42, 16);
         if (self.expanded) {
             self.iconLabel.frame = CGRectMake(14, 10, 32, 32);
-            self.titleClip.frame = CGRectMake(54, 10, w - 54 - 16, 20);
-            self.subtitleLabel.frame = CGRectMake(54, 32, w - 54 - 66, 18);
+            self.titleClip.frame = CGRectMake(54, 10, w - 54 - 64, 20);
+            self.titleClip.alpha = 1.0;
+            self.subtitleLabel.frame = CGRectMake(54, 32, w - 54 - 64, 18);
             self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
             self.prevButton.frame = CGRectMake(w / 2 - 84, 48, 48, 30);
             self.playPauseButton.frame = CGRectMake(w / 2 - 24, 48, 48, 30);
@@ -182,6 +250,7 @@ static void LoadMediaRemote(void) {
         } else {
             self.iconLabel.frame = CGRectMake(10, 0, 28, h);
             self.titleClip.frame = CGRectMake(42, 0, 72, h);
+            self.titleClip.alpha = 0.0;
             self.subtitleLabel.frame = CGRectZero;
             self.batteryLabel.frame = CGRectMake(w - 64, 0, 54, h);
             self.playPauseButton.frame = CGRectZero;
@@ -258,6 +327,21 @@ static void LoadMediaRemote(void) {
                      completion:nil];
 }
 
+- (void)waveTick {
+    self.wavePhase += 0.55;
+    CGFloat bw = 3.0, gap = 4.5;
+    CGFloat totalW = self.waveBars.count * bw + (self.waveBars.count - 1) * gap;
+    CGFloat x = (self.waveView.bounds.size.width - totalW) / 2.0;
+    CGFloat maxH = self.waveView.bounds.size.height;
+    for (NSInteger i = 0; i < (NSInteger)self.waveBars.count; i++) {
+        CGFloat level = self.isPlaying ? (0.35 + 0.65 * fabs(sin(self.wavePhase + i * 0.9))) : 0.18;
+        CGFloat bh = MAX(3.0, maxH * level);
+        self.waveBars[i].frame = CGRectMake(x + i * (bw + gap), (maxH - bh) / 2.0, bw, bh);
+    }
+    self.waveView.alpha = self.isPlaying ? 1.0 : 0.35;
+    self.glowLayer.opacity = self.isPlaying ? 1.0 : 0.0;
+}
+
 - (void)prevTapped {
     if (MRSendCommand) MRSendCommand(5, nil);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
@@ -330,7 +414,8 @@ static void LoadMediaRemote(void) {
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.dateFormat = @"HH:mm";
     self.iconLabel.text = @"◐";
-self.titleLabel.text = @"";    self.subtitleLabel.text = @"灵动岛";
+    self.titleLabel.text = @"";
+    self.subtitleLabel.text = @"灵动岛";
     [self updateMarquee];
 }
 
