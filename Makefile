@@ -13,3 +13,4 @@ DynamicIsland_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 DynamicIsland_FRAMEWORKS = UIKit Foundation CallKit
 
 include $(THEOS_MAKE_PATH)/tweak.mk
+
