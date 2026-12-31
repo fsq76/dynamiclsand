@@ -7,10 +7,10 @@
 
 // ---------- Tunables ----------
 static const CGFloat kCompactWidth   = 200.0;
-static const CGFloat kCompactHeight  = 37.0;
+static const CGFloat kCompactHeight  = 34.0;
 static const CGFloat kExpandedWidth  = 344.0;
 static const CGFloat kExpandedHeight = 86.0;
-static const CGFloat kTopInset       = 11.0;
+static const CGFloat kTopInset       = 3.0;
 static const NSTimeInterval kAutoCollapseDelay = 5.0;
 
 // ---------- MediaRemote (private, loaded at runtime) ----------
