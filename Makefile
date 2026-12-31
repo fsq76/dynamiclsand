@@ -11,6 +11,5 @@ TWEAK_NAME = DynamicIsland
 DynamicIsland_FILES = Tweak.m
 DynamicIsland_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 DynamicIsland_FRAMEWORKS = UIKit Foundation CallKit
-DynamicIsland_LIBRARIES = substrate
 
 include $(THEOS_MAKE_PATH)/tweak.mk
