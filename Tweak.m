@@ -125,8 +125,8 @@ static void LoadMediaRemote(void) {
     [self.pill.layer addSublayer:self.glowLayer];
     CABasicAnimation *flow = [CABasicAnimation animationWithKeyPath:@"locations"];
     flow.fromValue = @[@0.0, @0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0];
-    flow.toValue = @[@0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0, @1.14];
-    flow.duration = 1.2;
+    flow.toValue = @[@1.0, @1.14, @1.28, @1.42, @1.56, @1.70, @1.84, @2.0];
+    flow.duration = 3.0;
     flow.repeatCount = HUGE_VALF;
     [self.glowLayer addAnimation:flow forKey:@"flow"];
 
@@ -373,7 +373,7 @@ static void LoadMediaRemote(void) {
     self.waveView.alpha = self.isPlaying ? 1.0 : 0.35;
     double beat = self.isPlaying ? pow(fabs(sin(self.wavePhase * 0.9)), 3.0) : 0.0;
     self.glowMask.lineWidth = 2.5 + beat * 2.0;
-    self.glowLayer.opacity = (self.isPlaying || self.callActive) ? (0.75 + beat * 0.25) : 0.0;
+    self.glowLayer.opacity = (self.isPlaying || self.callActive || (self.bannerUntil && [self.bannerUntil timeIntervalSinceNow] > 0)) ? (0.75 + beat * 0.25) : 0.0;
 }
 
 - (void)prevTapped {
