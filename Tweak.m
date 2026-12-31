@@ -7,12 +7,12 @@
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 206.0;
+static const CGFloat kCompactWidth   = 208.0;
 static const CGFloat kCompactHeight  = 32.0;
-static const CGFloat kExpandedWidth  = 320.0;
-static const CGFloat kExpandedHeight = 82.0;
+static const CGFloat kExpandedWidth  = 290.0;
+static const CGFloat kExpandedHeight = 70.0;
 static const CGFloat kTopInset       = 3.0;
-static const NSTimeInterval kAutoCollapseDelay = 5.0;
+static const NSTimeInterval kAutoCollapseDelay = 8.0;
 
 // ---------- MediaRemote (private, loaded at runtime) ----------
 typedef void (*MRGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^completion)(NSDictionary *info));
@@ -64,6 +64,7 @@ static void LoadMediaRemote(void) {
 @property (nonatomic, strong) NSMutableArray<UIView *> *waveBars;
 @property (nonatomic, strong) NSTimer *waveTimer;
 @property (nonatomic, assign) CGFloat wavePhase;
+@property (nonatomic, strong) NSString *autoExpandedTitle;
 @property (nonatomic, assign) BOOL expanded;
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, strong) NSTimer *pollTimer;
@@ -245,9 +246,9 @@ static void LoadMediaRemote(void) {
             self.titleClip.alpha = 1.0;
             self.subtitleLabel.frame = CGRectMake(54, 12, w - 54 - 64, 18);
             self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
-            self.prevButton.frame = CGRectMake(w / 2 - 84, 48, 48, 30);
-            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 48, 48, 30);
-            self.nextButton.frame = CGRectMake(w / 2 + 36, 48, 48, 30);
+            self.prevButton.frame = CGRectMake(w / 2 - 84, 44, 48, 28);
+            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 44, 48, 28);
+            self.nextButton.frame = CGRectMake(w / 2 + 36, 44, 48, 28);
             self.subtitleLabel.alpha = 1.0;
             self.playPauseButton.alpha = 1.0;
             self.prevButton.alpha = 1.0;
@@ -287,7 +288,7 @@ static void LoadMediaRemote(void) {
     _expanded = expanded;
     [self layoutSubviewsAnimated:YES];
     [self.collapseTimer invalidate];
-    if (expanded && !self.isPlaying) {
+    if (expanded) {
         self.collapseTimer = [NSTimer scheduledTimerWithTimeInterval:kAutoCollapseDelay
                                                               target:self
                                                             selector:@selector(autoCollapse)
@@ -407,6 +408,10 @@ static void LoadMediaRemote(void) {
             self.titleLabel.text = title;
             self.subtitleLabel.text = artist.length > 0 ? artist : @"正在播放";
             [self.playPauseButton setTitle:(self.isPlaying ? @"❚❚" : @"▶︎") forState:UIControlStateNormal];
+            if (self.isPlaying && ![title isEqualToString:self.autoExpandedTitle]) {
+                self.autoExpandedTitle = title;
+                self.expanded = YES; // auto-expand on new song, auto-shrink after 10s
+            }
             [self updateMarquee];
         } else {
             [self showIdle];
