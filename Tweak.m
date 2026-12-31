@@ -6,7 +6,7 @@
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 236.0;
+static const CGFloat kCompactWidth   = 212.0;
 static const CGFloat kCompactHeight  = 32.0;
 static const CGFloat kExpandedWidth  = 320.0;
 static const CGFloat kExpandedHeight = 82.0;
@@ -169,7 +169,7 @@ static void LoadMediaRemote(void) {
         CGFloat h = target.size.height;
         if (self.expanded) {
             self.iconLabel.frame = CGRectMake(14, 10, 32, 32);
-            self.titleClip.frame = CGRectMake(54, 10, w - 54 - 66, 20);
+            self.titleClip.frame = CGRectMake(54, 10, w - 54 - 16, 20);
             self.subtitleLabel.frame = CGRectMake(54, 32, w - 54 - 66, 18);
             self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
             self.prevButton.frame = CGRectMake(w / 2 - 84, 48, 48, 30);
@@ -249,7 +249,7 @@ static void LoadMediaRemote(void) {
     }
     self.titleLabel.frame = CGRectMake(0, 0, textW, clipH);
     CGFloat distance = textW - clipW;
-    [UIView animateWithDuration:distance / 30.0
+    [UIView animateWithDuration:distance / 18.0
                           delay:1.0
                         options:UIViewAnimationOptionRepeat | UIViewAnimationOptionAutoreverse | UIViewAnimationOptionCurveLinear | UIViewAnimationOptionAllowUserInteraction
                      animations:^{
@@ -330,8 +330,7 @@ static void LoadMediaRemote(void) {
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.dateFormat = @"HH:mm";
     self.iconLabel.text = @"◐";
-    self.titleLabel.text = [formatter stringFromDate:[NSDate date]];
-    self.subtitleLabel.text = @"灵动岛";
+self.titleLabel.text = @"";    self.subtitleLabel.text = @"灵动岛";
     [self updateMarquee];
 }
 
