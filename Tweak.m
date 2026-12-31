@@ -9,8 +9,8 @@
 // ---------- Tunables ----------
 static const CGFloat kCompactWidth   = 208.0;
 static const CGFloat kCompactHeight  = 32.0;
-static const CGFloat kExpandedWidth  = 290.0;
-static const CGFloat kExpandedHeight = 70.0;
+static const CGFloat kExpandedWidth  = 300.0;
+static const CGFloat kExpandedHeight = 76.0;
 static const CGFloat kTopInset       = 3.0;
 static const NSTimeInterval kAutoCollapseDelay = 8.0;
 
