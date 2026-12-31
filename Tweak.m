@@ -341,7 +341,7 @@ static void LoadMediaRemote(void) {
     Class cls = NSClassFromString(@"CXCallObserver");
     if (!cls) return;
     self.callObserver = [[cls alloc] init];
-    [self.callObserver setDelegate:self queue:dispatch_get_main_queue()];
+    ((void (*)(id, SEL, id, id))objc_msgSend)(self.callObserver, @selector(setDelegate:queue:), self, dispatch_get_main_queue());
 }
 
 - (void)callObserver:(id)observer callChanged:(id)call {
