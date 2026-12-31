@@ -1,0 +1,9 @@
+Package: com.feng.dynamicisland
+Name: DynamicIsland
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Free Dynamic Island style pill for notched iPhones. Music, charging and battery at a glance. Built for iPhone 12 on iOS 15.4.1 with Dopamine (rootless).
+Maintainer: feng
+Author: feng
+Section: Tweaks
+Depends: firmware (>= 15.0), mobilesubstrate
