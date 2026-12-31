@@ -6,11 +6,11 @@
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 200.0;
-static const CGFloat kCompactHeight  = 37.0;
-static const CGFloat kExpandedWidth  = 344.0;
-static const CGFloat kExpandedHeight = 86.0;
-static const CGFloat kTopInset       = 11.0;
+static const CGFloat kCompactWidth   = 264.0;
+static const CGFloat kCompactHeight  = 34.0;
+static const CGFloat kExpandedWidth  = 330.0;
+static const CGFloat kExpandedHeight = 84.0;
+static const CGFloat kTopInset       = 3.0;
 static const NSTimeInterval kAutoCollapseDelay = 5.0;
 
 // ---------- MediaRemote (private, loaded at runtime) ----------
@@ -49,10 +49,14 @@ static void LoadMediaRemote(void) {
 @property (nonatomic, strong) DIWindow *window;
 @property (nonatomic, strong) UIView *pill;
 @property (nonatomic, strong) UILabel *iconLabel;
+@property (nonatomic, strong) UIView *titleClip;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *subtitleLabel;
 @property (nonatomic, strong) UILabel *batteryLabel;
 @property (nonatomic, strong) UIButton *playPauseButton;
+@property (nonatomic, strong) UIButton *prevButton;
+@property (nonatomic, strong) UIButton *nextButton;
+@property (nonatomic, strong) NSString *marqueeKey;
 @property (nonatomic, assign) BOOL expanded;
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, strong) NSTimer *pollTimer;
@@ -91,14 +95,17 @@ static void LoadMediaRemote(void) {
     self.iconLabel.textAlignment = NSTextAlignmentCenter;
     [self.pill addSubview:self.iconLabel];
 
+    self.titleClip = [[UIView alloc] init];
+    self.titleClip.clipsToBounds = YES;
+    [self.pill addSubview:self.titleClip];
     self.titleLabel = [self makeLabelWithSize:14 weight:UIFontWeightSemibold];
-    [self.pill addSubview:self.titleLabel];
+    [self.titleClip addSubview:self.titleLabel];
 
     self.subtitleLabel = [self makeLabelWithSize:12 weight:UIFontWeightRegular];
     self.subtitleLabel.textColor = [UIColor colorWithWhite:0.75 alpha:1.0];
     [self.pill addSubview:self.subtitleLabel];
 
-    self.batteryLabel = [self makeLabelWithSize:13 weight:UIFontWeightSemibold];
+    self.batteryLabel = [self makeLabelWithSize:12 weight:UIFontWeightSemibold];
     self.batteryLabel.textAlignment = NSTextAlignmentRight;
     [self.pill addSubview:self.batteryLabel];
 
@@ -108,6 +115,11 @@ static void LoadMediaRemote(void) {
     self.playPauseButton.titleLabel.font = [UIFont systemFontOfSize:20];
     [self.playPauseButton addTarget:self action:@selector(playPauseTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.pill addSubview:self.playPauseButton];
+
+    self.prevButton = [self makeControlButtonWithTitle:@"⏮" action:@selector(prevTapped)];
+    [self.pill addSubview:self.prevButton];
+    self.nextButton = [self makeControlButtonWithTitle:@"⏭" action:@selector(nextTapped)];
+    [self.pill addSubview:self.nextButton];
 
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(pillTapped:)];
     [self.pill addGestureRecognizer:tap];
@@ -155,21 +167,29 @@ static void LoadMediaRemote(void) {
         CGFloat w = target.size.width;
         CGFloat h = target.size.height;
         if (self.expanded) {
-            self.iconLabel.frame = CGRectMake(14, 14, 34, 34);
-            self.titleLabel.frame = CGRectMake(56, 14, w - 56 - 64, 20);
-            self.subtitleLabel.frame = CGRectMake(56, 36, w - 56 - 64, 18);
-            self.batteryLabel.frame = CGRectMake(w - 62, 14, 48, 20);
-            self.playPauseButton.frame = CGRectMake(w - 62, 36, 48, 36);
+            self.iconLabel.frame = CGRectMake(14, 10, 32, 32);
+            self.titleClip.frame = CGRectMake(54, 10, w - 54 - 66, 20);
+            self.subtitleLabel.frame = CGRectMake(54, 32, w - 54 - 66, 18);
+            self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
+            self.prevButton.frame = CGRectMake(w / 2 - 84, 48, 48, 30);
+            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 48, 48, 30);
+            self.nextButton.frame = CGRectMake(w / 2 + 36, 48, 48, 30);
             self.subtitleLabel.alpha = 1.0;
             self.playPauseButton.alpha = 1.0;
+            self.prevButton.alpha = 1.0;
+            self.nextButton.alpha = 1.0;
         } else {
             self.iconLabel.frame = CGRectMake(10, 0, 28, h);
-            self.titleLabel.frame = CGRectMake(40, 0, w - 40 - 52, h);
+            self.titleClip.frame = CGRectMake(42, 0, 72, h);
             self.subtitleLabel.frame = CGRectZero;
-            self.batteryLabel.frame = CGRectMake(w - 50, 0, 40, h);
+            self.batteryLabel.frame = CGRectMake(w - 64, 0, 54, h);
             self.playPauseButton.frame = CGRectZero;
+            self.prevButton.frame = CGRectZero;
+            self.nextButton.frame = CGRectZero;
             self.subtitleLabel.alpha = 0.0;
             self.playPauseButton.alpha = 0.0;
+            self.prevButton.alpha = 0.0;
+            self.nextButton.alpha = 0.0;
         }
     };
     if (animated) {
@@ -183,6 +203,8 @@ static void LoadMediaRemote(void) {
     } else {
         changes();
     }
+    self.marqueeKey = nil;
+    [self updateMarquee];
 }
 
 - (void)setExpanded:(BOOL)expanded {
@@ -201,10 +223,58 @@ static void LoadMediaRemote(void) {
 
 - (void)autoCollapse { self.expanded = NO; }
 
+- (UIButton *)makeControlButtonWithTitle:(NSString *)title action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:18];
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
+}
+
+- (void)updateMarquee {
+    NSString *text = self.titleLabel.text ?: @"";
+    CGFloat clipW = self.titleClip.bounds.size.width;
+    CGFloat clipH = self.titleClip.bounds.size.height;
+    if (clipW <= 0 || clipH <= 0) return;
+    CGFloat textW = ceil([text sizeWithAttributes:@{NSFontAttributeName: self.titleLabel.font}].width);
+    NSString *key = [NSString stringWithFormat:@"%@|%.0f", text, clipW];
+    if ([key isEqualToString:self.marqueeKey] && self.titleLabel.layer.animationKeys.count > 0) return;
+    self.marqueeKey = key;
+    [self.titleLabel.layer removeAllAnimations];
+    if (textW <= clipW) {
+        self.titleLabel.frame = CGRectMake(0, 0, clipW, clipH);
+        return;
+    }
+    self.titleLabel.frame = CGRectMake(0, 0, textW, clipH);
+    CGFloat distance = textW - clipW;
+    [UIView animateWithDuration:distance / 30.0
+                          delay:1.0
+                        options:UIViewAnimationOptionRepeat | UIViewAnimationOptionAutoreverse | UIViewAnimationOptionCurveLinear | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+                         self.titleLabel.frame = CGRectMake(-distance, 0, textW, clipH);
+                     }
+                     completion:nil];
+}
+
+- (void)prevTapped {
+    if (MRSendCommand) MRSendCommand(5, nil);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{ [self refresh]; });
+}
+
+- (void)nextTapped {
+    if (MRSendCommand) MRSendCommand(4, nil);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{ [self refresh]; });
+}
+
 - (void)pillTapped:(UITapGestureRecognizer *)gesture {
     CGPoint point = [gesture locationInView:self.pill];
     // Taps on the play/pause area are handled by the button itself.
-    if (self.expanded && CGRectContainsPoint(self.playPauseButton.frame, point)) return;
+    if (self.expanded && (CGRectContainsPoint(self.playPauseButton.frame, point) ||
+                          CGRectContainsPoint(self.prevButton.frame, point) ||
+                          CGRectContainsPoint(self.nextButton.frame, point))) return;
     self.expanded = !self.expanded;
 }
 
@@ -247,6 +317,7 @@ static void LoadMediaRemote(void) {
             self.titleLabel.text = title;
             self.subtitleLabel.text = artist.length > 0 ? artist : @"正在播放";
             [self.playPauseButton setTitle:(self.isPlaying ? @"❚❚" : @"▶︎") forState:UIControlStateNormal];
+            [self updateMarquee];
         } else {
             [self showIdle];
         }
@@ -260,6 +331,7 @@ static void LoadMediaRemote(void) {
     self.iconLabel.text = @"◐";
     self.titleLabel.text = [formatter stringFromDate:[NSDate date]];
     self.subtitleLabel.text = @"灵动岛";
+    [self updateMarquee];
 }
 
 @end
