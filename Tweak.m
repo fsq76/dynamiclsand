@@ -493,3 +493,4 @@ static void DynamicIslandInit(void) {
         InstallBulletinHook();
     });
 }
+
