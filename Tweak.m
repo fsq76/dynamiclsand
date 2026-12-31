@@ -7,7 +7,7 @@
 #import <dlfcn.h>
 
 // ---------- Tunables ----------
-static const CGFloat kCompactWidth   = 208.0;
+static const CGFloat kCompactWidth   = 212.0;
 static const CGFloat kCompactHeight  = 32.0;
 static const CGFloat kExpandedWidth  = 320.0;
 static const CGFloat kExpandedHeight = 82.0;
@@ -113,22 +113,27 @@ static void LoadMediaRemote(void) {
     self.glowMask = [CAShapeLayer layer];
     self.glowMask.fillColor = [UIColor clearColor].CGColor;
     self.glowMask.strokeColor = [UIColor whiteColor].CGColor;
-    self.glowMask.lineWidth = 2.5;
+    self.glowMask.lineWidth = 2.0;
     self.glowLayer.mask = self.glowMask;
     [self.pill.layer addSublayer:self.glowLayer];
-    CABasicAnimation *flow = [CABasicAnimation animationWithKeyPath:@"colors"];
-    flow.toValue = @[(id)[UIColor systemPurpleColor].CGColor,
-                     (id)[UIColor systemPinkColor].CGColor,
-                     (id)[UIColor systemOrangeColor].CGColor,
-                     (id)[UIColor systemYellowColor].CGColor,
-                     (id)[UIColor systemGreenColor].CGColor,
-                     (id)[UIColor systemTealColor].CGColor,
-                     (id)[UIColor systemBlueColor].CGColor,
-                     (id)[UIColor systemPurpleColor].CGColor];
-    flow.duration = 3.0;
-    flow.autoreverses = YES;
-    flow.repeatCount = HUGE_VALF;
-    [self.glowLayer addAnimation:flow forKey:@"flow"];
+    CAKeyframeAnimation *flowStart = [CAKeyframeAnimation animationWithKeyPath:@"startPoint"];
+    flowStart.values = @[[NSValue valueWithCGPoint:CGPointMake(0, 0)],
+                         [NSValue valueWithCGPoint:CGPointMake(1, 0)],
+                         [NSValue valueWithCGPoint:CGPointMake(1, 1)],
+                         [NSValue valueWithCGPoint:CGPointMake(0, 1)],
+                         [NSValue valueWithCGPoint:CGPointMake(0, 0)]];
+    flowStart.duration = 4.0;
+    flowStart.repeatCount = HUGE_VALF;
+    [self.glowLayer addAnimation:flowStart forKey:@"flowStart"];
+    CAKeyframeAnimation *flowEnd = [CAKeyframeAnimation animationWithKeyPath:@"endPoint"];
+    flowEnd.values = @[[NSValue valueWithCGPoint:CGPointMake(1, 1)],
+                       [NSValue valueWithCGPoint:CGPointMake(0, 1)],
+                       [NSValue valueWithCGPoint:CGPointMake(0, 0)],
+                       [NSValue valueWithCGPoint:CGPointMake(1, 0)],
+                       [NSValue valueWithCGPoint:CGPointMake(1, 1)]];
+    flowEnd.duration = 4.0;
+    flowEnd.repeatCount = HUGE_VALF;
+    [self.glowLayer addAnimation:flowEnd forKey:@"flowEnd"];
 
     // Equalizer wave bars
     self.waveView = [[UIView alloc] init];
@@ -224,14 +229,14 @@ static void LoadMediaRemote(void) {
     CGRect target = self.expanded ? [self expandedFrame] : [self compactFrame];
     void (^changes)(void) = ^{
         self.pill.frame = target;
-        self.pill.layer.cornerRadius = self.expanded ? 28.0 : kCompactHeight / 2.0;
+        self.pill.layer.cornerRadius = self.expanded ? 26.0 : kCompactHeight / 2.0;
 
         CGFloat w = target.size.width;
         CGFloat h = target.size.height;
         self.glowLayer.frame = CGRectMake(0, 0, w, h);
-        CGFloat radius = self.expanded ? 28.0 : h / 2.0;
-        self.glowMask.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(CGRectMake(0, 0, w, h), 1.25, 1.25)
-                                                        cornerRadius:radius - 1.25].CGPath;
+        CGFloat radius = self.expanded ? 26.0 : h / 2.0;
+        self.glowMask.path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(CGRectMake(0, 0, w, h), 1.0, 1.0)
+                                                        cornerRadius:radius - 1.0].CGPath;
         self.waveView.frame = self.expanded ? CGRectMake(w - 56, 12, 42, 18)
                                             : CGRectMake(w - 54, (h - 16) / 2.0, 42, 16);
         if (self.expanded) {
