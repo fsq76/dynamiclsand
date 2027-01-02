@@ -1,5 +1,6 @@
 #import "DIAppListController.h"
 #import <objc/runtime.h>
+#import <objc/message.h>
 
 static NSString *const kDomain = @"com.feng.dynamicisland";
 static NSString *const kNotify = @"com.feng.dynamicisland/prefsChanged";
@@ -47,8 +48,8 @@ static NSString *const kNotify = @"com.feng.dynamicisland/prefsChanged";
 - (NSArray *)installedApps {
     NSMutableArray *result = [NSMutableArray array];
     Class wsClass = NSClassFromString(@"LSApplicationWorkspace");
-    id ws = [wsClass performSelector:NSSelectorFromString(@"defaultWorkspace")];
-    NSArray *proxies = [ws performSelector:NSSelectorFromString(@"allApplications")];
+    id ws = ((id (*)(id, SEL))objc_msgSend)(wsClass, NSSelectorFromString(@"defaultWorkspace"));
+    NSArray *proxies = ((id (*)(id, SEL))objc_msgSend)(ws, NSSelectorFromString(@"allApplications"));
     for (id proxy in proxies) {
         NSString *bid = [proxy valueForKey:@"bundleIdentifier"];
         NSString *name = [proxy valueForKey:@"localizedName"] ?: bid;
