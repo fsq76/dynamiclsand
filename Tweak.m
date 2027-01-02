@@ -36,6 +36,7 @@ static BOOL PrefBool(NSString *key) { // every switch defaults to ON
     return v ? [v boolValue] : YES;
 }
 static NSString *FrontmostBundleID(void) {
+  @try {
     id sb = [UIApplication sharedApplication];
     SEL sel = NSSelectorFromString(@"_accessibilityFrontMostApplication");
     if (![sb respondsToSelector:sel]) return nil;
@@ -43,6 +44,7 @@ static NSString *FrontmostBundleID(void) {
     SEL bidSel = NSSelectorFromString(@"bundleIdentifier");
     if (![app respondsToSelector:bidSel]) return nil;
     return ((id (*)(id, SEL))[app methodForSelector:bidSel])(app, bidSel);
+  } @catch (NSException *e) { return nil; }
 }
 static BOOL AppAllowed(NSString *bundleID) {
     if (!PrefBool(@"enabled")) return NO;
