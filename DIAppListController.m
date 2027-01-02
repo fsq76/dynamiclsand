@@ -51,9 +51,11 @@ static NSString *const kNotify = @"com.feng.dynamicisland/prefsChanged";
     id ws = ((id (*)(id, SEL))objc_msgSend)(wsClass, NSSelectorFromString(@"defaultWorkspace"));
     NSArray *proxies = ((id (*)(id, SEL))objc_msgSend)(ws, NSSelectorFromString(@"allApplications"));
     for (id proxy in proxies) {
+      @try {
         NSString *bid = [proxy valueForKey:@"bundleIdentifier"];
         NSString *name = [proxy valueForKey:@"localizedName"] ?: bid;
-        NSString *type = [proxy valueForKey:@"applicationType"];
+        NSString *type = nil;
+        @try { type = [proxy valueForKey:@"applicationType"]; } @catch (__unused NSException *e) {}
         if (!bid.length) continue;
         if ([bid isEqualToString:@"com.apple.springboard"]) continue;
         // Skip hidden/system daemons: keep User apps and visible System apps
@@ -62,6 +64,7 @@ static NSString *const kNotify = @"com.feng.dynamicisland/prefsChanged";
         if ([hidden boolValue]) continue;
         if (type && ![type isEqualToString:@"User"] && ![type isEqualToString:@"System"]) continue;
         [result addObject:@{@"name": name ?: bid, @"bundleID": bid}];
+      } @catch (__unused NSException *e) { continue; }
     }
     [result sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         return [a[@"name"] localizedCompare:b[@"name"]];
