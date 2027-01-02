@@ -1,0 +1,32 @@
+name: Build DynamicIsland deb
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Arrange folders
+        run: |
+          mkdir -p dynamicislandprefs/Resources layout/Library/PreferenceLoader/Preferences
+          mv DIListController.h DIListController.m DIAppListController.h DIAppListController.m dynamicislandprefs/
+          mv prefs-Makefile dynamicislandprefs/Makefile
+          mv prefs-Info.plist dynamicislandprefs/Resources/Info.plist
+          mv Root.plist dynamicislandprefs/Resources/
+          mv PreferenceLoader.plist layout/Library/PreferenceLoader/Preferences/DynamicIsland.plist
+      - name: Setup Theos
+        uses: waruhachi/theos-action@v2.4.6
+        with:
+          theos-src: 'theos/theos'
+          theos-branch: 'master'
+      - name: Build rootless package
+        run: make clean package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+      - name: Upload deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: DynamicIsland-deb
+          path: packages/*.deb
+          if-no-files-found: error
