@@ -12,9 +12,45 @@
 static const CGFloat kCompactWidth   = 200.0;
 static const CGFloat kCompactHeight  = 30.0;
 static const CGFloat kExpandedWidth  = 272.0;
-static const CGFloat kExpandedHeight = 68.0;
+static const CGFloat kExpandedHeight = 72.0;
 static const CGFloat kTopInset       = 3.0;
 static const NSTimeInterval kAutoCollapseDelay = 10.0;
+
+
+// ---------- Preferences (settings switches + per-app control) ----------
+static NSString *const kPrefDomain = @"com.feng.dynamicisland";
+static NSString *const kPrefNotify = @"com.feng.dynamicisland/prefsChanged";
+static NSDictionary *gPrefs = nil;
+
+static void ReloadPrefs(void) {
+    NSArray *paths = @[
+        [@"/var/jb/var/mobile/Library/Preferences/" stringByAppendingFormat:@"%@.plist", kPrefDomain],
+        [@"/var/mobile/Library/Preferences/" stringByAppendingFormat:@"%@.plist", kPrefDomain],
+    ];
+    NSDictionary *d = nil;
+    for (NSString *p in paths) { d = [NSDictionary dictionaryWithContentsOfFile:p]; if (d) break; }
+    gPrefs = d ?: @{};
+}
+static BOOL PrefBool(NSString *key) { // every switch defaults to ON
+    id v = gPrefs[key];
+    return v ? [v boolValue] : YES;
+}
+static NSString *FrontmostBundleID(void) {
+    id sb = [UIApplication sharedApplication];
+    SEL sel = NSSelectorFromString(@"_accessibilityFrontMostApplication");
+    if (![sb respondsToSelector:sel]) return nil;
+    id app = ((id (*)(id, SEL))[sb methodForSelector:sel])(sb, sel);
+    SEL bidSel = NSSelectorFromString(@"bundleIdentifier");
+    if (![app respondsToSelector:bidSel]) return nil;
+    return ((id (*)(id, SEL))[app methodForSelector:bidSel])(app, bidSel);
+}
+static BOOL AppAllowed(NSString *bundleID) {
+    if (!PrefBool(@"enabled")) return NO;
+    if (!bundleID.length || [bundleID isEqualToString:@"com.apple.springboard"]) return YES;
+    id disabled = gPrefs[@"disabledApps"];
+    return !([disabled isKindOfClass:[NSArray class]] && [disabled containsObject:bundleID]);
+}
+static BOOL FrontmostAllowed(void) { return AppAllowed(FrontmostBundleID()); }
 
 // ---------- MediaRemote (private, loaded at runtime) ----------
 typedef void (*MRGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^completion)(NSDictionary *info));
@@ -74,6 +110,8 @@ static void LoadMediaRemote(void) {
 @property (nonatomic, assign) BOOL isPlaying;
 @property (nonatomic, strong) NSTimer *pollTimer;
 @property (nonatomic, strong) NSTimer *collapseTimer;
+- (void)updateVisibility;
+- (void)refresh;
 @end
 
 @implementation DIController
@@ -85,7 +123,29 @@ static void LoadMediaRemote(void) {
     return instance;
 }
 
+static void PrefsChangedCallback(CFNotificationCenterRef c, void *o, CFStringRef n, const void *obj, CFDictionaryRef info) {
+    ReloadPrefs();
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[DIController shared] updateVisibility];
+        [[DIController shared] refresh];
+    });
+}
+
+- (void)updateVisibility {
+    if (!self.window) return;
+    BOOL bannerActive = (self.bannerUntil && [self.bannerUntil timeIntervalSinceNow] > 0);
+    BOOL shouldShow = FrontmostAllowed() &&
+        (PrefBool(@"idleEnabled") || bannerActive ||
+         (self.isPlaying && PrefBool(@"musicEnabled")) ||
+         (self.callActive && PrefBool(@"callEnabled")));
+    self.window.hidden = !shouldShow;
+}
+
 - (void)start {
+    ReloadPrefs();
+    CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
+        (CFNotificationCallback)PrefsChangedCallback, (__bridge CFStringRef)kPrefNotify, NULL,
+        CFNotificationSuspensionBehaviorDeliverImmediately);
     LoadMediaRemote();
     [UIDevice currentDevice].batteryMonitoringEnabled = YES;
 
@@ -125,8 +185,8 @@ static void LoadMediaRemote(void) {
     [self.pill.layer addSublayer:self.glowLayer];
     CABasicAnimation *flow = [CABasicAnimation animationWithKeyPath:@"locations"];
     flow.fromValue = @[@0.0, @0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0];
-    flow.toValue = @[@1.0, @1.14, @1.28, @1.42, @1.56, @1.70, @1.84, @2.0];
-    flow.duration = 3.0;
+    flow.toValue = @[@0.14, @0.28, @0.42, @0.56, @0.70, @0.84, @1.0, @1.14];
+    flow.duration = 2.5;
     flow.repeatCount = HUGE_VALF;
     [self.glowLayer addAnimation:flow forKey:@"flow"];
 
@@ -241,9 +301,9 @@ static void LoadMediaRemote(void) {
             self.titleClip.alpha = 1.0;
             self.subtitleLabel.frame = CGRectMake(48, 9, w - 48 - 58, 16);
             self.batteryLabel.frame = CGRectMake(w - 62, 10, 48, 20);
-            self.prevButton.frame = CGRectMake(w / 2 - 84, 42, 44, 24);
-            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 42, 44, 24);
-            self.nextButton.frame = CGRectMake(w / 2 + 36, 42, 44, 24);
+            self.prevButton.frame = CGRectMake(w / 2 - 84, 46, 44, 24);
+            self.playPauseButton.frame = CGRectMake(w / 2 - 24, 46, 44, 24);
+            self.nextButton.frame = CGRectMake(w / 2 + 36, 46, 44, 24);
             self.subtitleLabel.alpha = 1.0;
             self.playPauseButton.alpha = 1.0;
             self.prevButton.alpha = 1.0;
@@ -350,6 +410,7 @@ static void LoadMediaRemote(void) {
     BOOL outgoing = [[call valueForKey:@"isOutgoing"] boolValue];
     if (!ended) {
         self.callActive = YES;
+        if (!PrefBool(@"callEnabled") || !FrontmostAllowed()) { [self updateVisibility]; return; }
         [self showBannerWithIcon:@"CALL" subtitle:outgoing ? @"Calling" : @"Incoming call" title:@"On call" seconds:3600];
     } else {
         self.callActive = NO;
@@ -371,9 +432,7 @@ static void LoadMediaRemote(void) {
         self.waveBars[i].frame = CGRectMake(x + i * (bw + gap), (maxH - bh) / 2.0, bw, bh);
     }
     self.waveView.alpha = self.isPlaying ? 1.0 : 0.35;
-    double beat = self.isPlaying ? pow(fabs(sin(self.wavePhase * 0.9)), 3.0) : 0.0;
-    self.glowMask.lineWidth = 2.5 + beat * 2.0;
-    self.glowLayer.opacity = (self.isPlaying || self.callActive || (self.bannerUntil && [self.bannerUntil timeIntervalSinceNow] > 0)) ? (0.75 + beat * 0.25) : 0.0;
+    self.glowLayer.opacity = (self.isPlaying || self.callActive) ? 1.0 : 0.0;
 }
 
 - (void)prevTapped {
@@ -405,13 +464,16 @@ static void LoadMediaRemote(void) {
 
 - (void)batteryStateChanged {
     UIDeviceBatteryState state = [UIDevice currentDevice].batteryState;
-    if (state == UIDeviceBatteryStateCharging || state == UIDeviceBatteryStateFull) {
+    if (PrefBool(@"chargingEnabled") && FrontmostAllowed() &&
+        (state == UIDeviceBatteryStateCharging || state == UIDeviceBatteryStateFull)) {
         self.expanded = YES; // pop open briefly, like the real Dynamic Island
     }
     [self refresh];
 }
 
 - (void)refresh {
+    [self updateVisibility];
+    if (!FrontmostAllowed()) return;
     if (self.bannerUntil && [self.bannerUntil timeIntervalSinceNow] > 0) return;
     float level = [UIDevice currentDevice].batteryLevel;
     UIDeviceBatteryState state = [UIDevice currentDevice].batteryState;
@@ -422,7 +484,7 @@ static void LoadMediaRemote(void) {
         self.batteryLabel.text = @"";
     }
 
-    if (!MRGetNowPlayingInfo) {
+    if (!PrefBool(@"musicEnabled") || !MRGetNowPlayingInfo) {
         [self showIdle];
         return;
     }
@@ -456,6 +518,7 @@ static void LoadMediaRemote(void) {
     self.titleLabel.text = @"";
     self.subtitleLabel.text = @"灵动岛";
     [self updateMarquee];
+    [self updateVisibility];
 }
 
 @end
@@ -464,12 +527,15 @@ static void LoadMediaRemote(void) {
 static void (*orig_publishBulletin)(id self, SEL _cmd, id bulletin, unsigned long long destinations);
 static void hook_publishBulletin(id self, SEL _cmd, id bulletin, unsigned long long destinations) {
     orig_publishBulletin(self, _cmd, bulletin, destinations);
-    NSString *title = nil, *message = nil;
+    NSString *title = nil, *message = nil, *sectionID = nil;
     @try {
         title = [bulletin valueForKey:@"title"];
         message = [bulletin valueForKey:@"message"];
+        sectionID = [bulletin valueForKey:@"sectionID"];
     } @catch (NSException *e) {}
     if (message.length == 0 && title.length == 0) return;
+    if (!PrefBool(@"notificationEnabled")) return;
+    if (!AppAllowed(sectionID) || !FrontmostAllowed()) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         [[DIController shared] showBannerWithIcon:@"MSG"
                                          subtitle:title.length ? title : @"Notification"
