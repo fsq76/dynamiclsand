@@ -5,7 +5,7 @@ include $(THEOS)/makefiles/common.mk
 BUNDLE_NAME = DynamicIslandPrefs
 DynamicIslandPrefs_FILES = DIListController.m DIAppListController.m
 DynamicIslandPrefs_FRAMEWORKS = UIKit
-DynamicIslandPrefs_PRIVATE_FRAMEWORKS = Preferences
+DynamicIslandPrefs_LDFLAGS = -Wl,-undefined,dynamic_lookup
 DynamicIslandPrefs_INSTALL_PATH = /Library/PreferenceBundles
 DynamicIslandPrefs_CFLAGS = -fobjc-arc
 include $(THEOS_MAKE_PATH)/bundle.mk
